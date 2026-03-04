@@ -1,0 +1,58 @@
+credit_profile_id: credit_readiness_v1 
+display_name: "Credit Readiness v1" 
+ 
+thresholds: 
+  low_income_monthly_proxy: 2500 
+  high_expense_ratio: 0.75 
+  high_cash_dependency: 0.60 
+  low_digital_ratio: 0.50 
+ 
+score: 
+  base: 100 
+  penalties: 
+    high_expense_pressure: 25 
+    unstable_income_proxy: 20 
+    cash_heavy_risk: 20 
+    low_digital_maturity: 10 
+    high_paid_rail_dependency: 10 
+  min_score: 0 
+  max_score: 100 
+ 
+tiers: 
+  prequalified: 
+    min_score: 80 
+  near_qualified: 
+    min_score: 55 
+  high_risk: 
+    min_score: 0 
+ 
+credit_kpis: 
+  # proxies derived from existing features 
+  income_proxy_monthly: "income_in_total / max(months_observed, 1)" 
+  expense_proxy_monthly: "out_total / max(months_observed, 1)" 
+  expense_ratio: "out_total / max(income_in_total, 1)" 
+  cash_dependency_ratio: "atm_withdrawal_count / max(total_payments, 1)" 
+  digital_maturity_ratio: "digital_txn_count / max(txn_count, 1)" 
+  paid_rail_dependency_ratio: "charged_txn_count / max(total_payments, 1)" 
+ 
+credit_signals: 
+  high_expense_pressure: 
+    all: 
+      - "expense_ratio >= thresholds.high_expense_ratio" 
+  unstable_income_proxy: 
+    all: 
+      - "income_proxy_monthly < thresholds.low_income_monthly_proxy" 
+  cash_heavy_risk: 
+    all: 
+      - "cash_dependency_ratio >= thresholds.high_cash_dependency" 
+  low_digital_maturity: 
+    all: 
+      - "digital_maturity_ratio < thresholds.low_digital_ratio" 
+  high_paid_rail_dependency: 
+    all: 
+      - "paid_rail_dependency_ratio >= 0.60" 
+ 
+outputs: 
+  good_fit: "Strong behavioural profile for credit outreach." 
+  caution: "Mixed signals; validate affordability and debts." 
+  risk: "High behavioural risk; avoid proactive credit offer." 

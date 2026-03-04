@@ -222,6 +222,24 @@ def extract_behavioural_features(
     eft_to_nedbank_count = int((tx["type"] == "eft_transfer_internal").sum())
     eft_to_otherbank_count = int((tx["type"] == "eft_transfer_external").sum())
 
+    # -------------------------------------------------------------------------
+    # v0.6.0: Credit readiness features (all additive, default 0/1)
+    # -------------------------------------------------------------------------
+
+    # months_observed: integer count of distinct months in txns
+    if "date" in tx.columns and not tx["date"].isna().all():
+        # Ensure date is datetime
+        tx["date"] = pd.to_datetime(tx["date"])
+        months_observed = int(tx["date"].dt.to_period("M").nunique())
+    else:
+        months_observed = 1
+
+    # income_in_total: total of txn_type == income amounts
+    income_in_total = float(tx.loc[tx["type"].isin(INFLOW_TYPES), "amount"].sum())
+
+    # out_total: total of all outbound amounts (non-income), excluding cash_deposit
+    out_total = float(tx.loc[~tx["type"].isin(INFLOW_TYPES | {"cash_deposit"}), "amount"].sum())
+
     return {
         # --- v0.2.1 keys (unchanged) ---
         "txn_count": int(txn_count),
@@ -247,4 +265,9 @@ def extract_behavioural_features(
         "online_subscription_used": online_subscription_used,
         "eft_to_nedbank_count": eft_to_nedbank_count,
         "eft_to_otherbank_count": eft_to_otherbank_count,
+
+        # --- v0.6.0 keys (all default 0 — backward-compatible) ---
+        "months_observed": max(months_observed, 1),
+        "income_in_total": float(abs(income_in_total)),
+        "out_total": float(abs(out_total)),
     }

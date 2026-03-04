@@ -1,16 +1,17 @@
 # Project State
 
 ## Current Version
-**v0.5.0**
+**v0.6.0**
 
 ## Status
-**PORTFOLIO READY — BATCH INTELLIGENCE ACTIVE**
+**CREDIT READINESS ACTIVE — PORTFOLIO INTELLIGENCE ENHANCED**
 
 ## Portfolio Mode
 - **New Logic**: Portfolio engine for batch aggregation and target ranking.
-- **Reporting**: Concise executive summary and top-target lists.
+- **Credit Engine**: Config-driven credit KPI + signals engine.
+- **Reporting**: Concise executive summary, top-target lists, and credit readiness section.
 - **Rules**: Enforced ≤59 char terminal clamp via `clamp59()`.
-- **Export**: JSON export for downstream systems.
+- **Export**: JSON export for downstream systems, including credit outputs.
 
 ## Frozen Outputs
 The following single-account outputs are snapshot-frozen and protected by golden regression tests:
@@ -30,5 +31,5 @@ Golden tests exist in `tests/test_golden_outputs.py` and must remain green for a
 - **Reproduction**: Deterministic synthetic data generation verified.
 
 
-## Next Target
-**v0.6.0 — Dashboard Integration**
+## Milestones
+**v0.6.0 — Credit Readiness v1**

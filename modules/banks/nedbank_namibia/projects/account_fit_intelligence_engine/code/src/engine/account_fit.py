@@ -891,6 +891,27 @@ def print_portfolio_report(aggregate: dict, targets: dict):
     print(clamp59(f"  Avg PAYU cost: {avg_str}"))
     print(clamp59(f"  Total PAYU cost: {tot_str}"))
 
+    # Credit Readiness (v0.6.0)
+    if "credit" in agg:
+        cr = agg["credit"]
+        tc = cr.get("tier_counts", {})
+        print(clamp59("\nCREDIT READINESS (behavioural)"))
+        print(clamp59(f"  Prequal: {tc.get('prequalified', 0)}  Near: {tc.get('near_qualified', 0)}  Risk: {tc.get('high_risk', 0)}"))
+        
+        if "credit" in targets:
+            ct = targets["credit"]
+            print(clamp59("Top credit targets"))
+            for t in ct.get("top_credit_targets", []):
+                print(clamp59(f"  {t['customer_id']:<10} {t['reason']}"))
+            
+            print(clamp59("Risk watchlist"))
+            for t in ct.get("credit_risk_watchlist", []):
+                print(clamp59(f"  {t['customer_id']:<10} {t['reason']}"))
+        
+        print(clamp59("Top blockers"))
+        for sig, count in cr.get("top_blockers", {}).items():
+            print(clamp59(f"  {sig}: {count}"))
+
     print(clamp59("\nTOP PAYU UPGRADE TARGETS"))
     for t in targets["top_payu_upgrade_targets"]:
         print(clamp59(f"  {t['customer_id']:<10} {t['reason']}"))

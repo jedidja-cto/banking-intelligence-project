@@ -201,9 +201,54 @@ python modules/banks/nedbank_namibia/projects/account_fit_intelligence_engine/co
 python modules/banks/nedbank_namibia/projects/account_fit_intelligence_engine/code/src/engine/account_fit.py --mode portfolio --account-set retail_personal
 ```
 
+**Example Output (with Credit Readiness):**
+```
+===========================================================
+PORTFOLIO — Retail Personal
+Customers: 20
+Recommendations:
+  Basic: 12  PAYU: 8  Unknown: 0
+
+Signals (Basic):
+  payu_upgrade_candidate: 8
+  cashout_shift_candidate: 11
+  digital_shift_candidate: 5
+
+ATM pressure:
+  Exceed free ATM tier: 8 / 20
+
+PAYU fees (available only):
+  Avg PAYU cost: N$125.50
+  Total PAYU cost: N$2510.00
+
+CREDIT READINESS (behavioural)
+  Prequal: 6  Near: 8  Risk: 6
+Top credit targets
+  CUST_004  Score 88  prequalified  low_digital_maturity
+  CUST_011  Score 84  prequalified  none
+Risk watchlist
+  CUST_009  Score 34  high_risk  high_expense_pressure
+Top blockers
+  high_expense_pressure: 9
+  cash_heavy_risk: 7
+
+TOP PAYU UPGRADE TARGETS
+  CUST_001  ATMex 5 PaidRail 0.60
+  CUST_002  ATMex 4 PaidRail 0.55
+
+TOP CASHOUT SHIFT TARGETS
+  CUST_001  ATM Count 8
+  CUST_003  ATM Count 7
+
+TOP DIGITAL SHIFT TARGETS
+  CUST_015  DigiRatio 0.25
+  CUST_018  DigiRatio 0.30
+===========================================================
+```
+
 **Export portfolio results to JSON:**
 ```bash
-python modules/banks/nedbank_namibia/projects/account_fit_intelligence_engine/code/src/engine/account_fit.py --mode portfolio --account-set retail_personal --export-json outputs/portfolio.json
+python modules/banks/nedbank_namibia/projects/account_fit_intelligence_engine/code/src/engine/account_fit.py --mode portfolio --account-set retail_personal --export-json outputs/portfolio_v060.json
 ```
 
 **Run regression and smoke tests:**

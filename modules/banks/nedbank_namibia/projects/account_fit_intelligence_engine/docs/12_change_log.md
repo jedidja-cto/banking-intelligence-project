@@ -6,6 +6,28 @@ This document tracks all significant changes, updates, and version history for t
 
 ## Version History
 
+### v0.6.0 — Credit Readiness Intelligence + Portfolio Targeting (2026-02-25)
+
+**Status:** Released
+
+**Added:**
+- New credit KPI config (`configs/credit/credit_readiness.yaml`).
+- New credit engine (`code/src/engine/credit_engine.py`) for computing credit readiness.
+- New features in `build_features.py`: `months_observed`, `income_in_total`, `out_total`.
+- Portfolio mode now includes a "CREDIT READINESS" section with tier counts, top targets, and top blockers.
+- JSON export now includes `credit` outputs for aggregates, targets, and individual customers.
+
+**Changed:**
+- `portfolio_engine.py` now integrates the `CreditEngine` to compute and aggregate credit readiness.
+- `account_fit.py` updated to print the new credit readiness section in the portfolio report.
+
+**Verification:**
+- All existing golden tests pass.
+- Compare mode output remains unchanged.
+- Portfolio mode output includes the new credit section and respects the 59-character limit.
+
+---
+
 ### v0.5.0 — Portfolio Mode + Executive Summary (2026-02-24)
 
 **Status:** Released

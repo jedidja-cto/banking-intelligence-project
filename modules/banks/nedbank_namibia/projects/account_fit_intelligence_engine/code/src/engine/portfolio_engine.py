@@ -8,6 +8,7 @@ import pandas as pd
 from pathlib import Path
 import yaml
 from config import load_account_config
+from engine.credit_engine import CreditEngine
 
 def run_portfolio(account_ids, txns_df, customers_df, project_root):
     """
@@ -23,6 +24,12 @@ def run_portfolio(account_ids, txns_df, customers_df, project_root):
     for acc_id in account_ids:
         cfg_path = project_root / "configs" / "account_types" / f"{acc_id}.yaml"
         account_configs[acc_id] = load_account_config(str(cfg_path))
+
+    # Load credit config once (v0.6.0)
+    credit_cfg_path = project_root / "configs" / "credit" / "credit_readiness.yaml"
+    with open(credit_cfg_path, "r") as f:
+        credit_config = yaml.safe_load(f)
+    credit_engine = CreditEngine(credit_config)
 
     for customer_id in unique_customers:
         cust_txns = txns_df[txns_df["customer_id"] == customer_id]
@@ -53,6 +60,14 @@ def run_portfolio(account_ids, txns_df, customers_df, project_root):
                 "reasons": ["missing required accounts for recommendation"],
                 "alternative": None
             }
+
+        # Credit Readiness (v0.6.0)
+        # Use features from one of the account runs (they are per-customer)
+        # basic_banking is usually present in retail_personal set
+        sample_account = list(cust_results["accounts"].values())[0]
+        features = sample_account.get("_features", {})
+        if features:
+            cust_results["credit"] = credit_engine.compute_all(features)
             
         results[customer_id] = cust_results
 
@@ -76,6 +91,10 @@ def aggregate_portfolio(portfolio_results):
     atm_pressure_count = 0
     total_payu_cost = 0.0
     payu_cost_count = 0
+
+    # Credit aggregates (v0.6.0)
+    credit_tier_counts = {"prequalified": 0, "near_qualified": 0, "high_risk": 0}
+    blocker_counts = {}
 
     for cust_id, res in portfolio_results.items():
         # Recommendations
@@ -110,6 +129,16 @@ def aggregate_portfolio(portfolio_results):
                 total_payu_cost += cost
                 payu_cost_count += 1
 
+        # Credit Readiness aggregates (v0.6.0)
+        credit = res.get("credit")
+        if credit:
+            tier = credit.get("tier")
+            if tier in credit_tier_counts:
+                credit_tier_counts[tier] += 1
+            
+            for sig in credit.get("signals", []):
+                blocker_counts[sig] = blocker_counts.get(sig, 0) + 1
+
     avg_payu_cost = total_payu_cost / payu_cost_count if payu_cost_count > 0 else 0.0
 
     return {
@@ -120,6 +149,10 @@ def aggregate_portfolio(portfolio_results):
         "fee_pain": {
             "total_payu_cost": total_payu_cost,
             "avg_payu_cost": avg_payu_cost
+        },
+        "credit": {
+            "tier_counts": credit_tier_counts,
+            "top_blockers": dict(sorted(blocker_counts.items(), key=lambda x: x[1], reverse=True)[:5])
         }
     }
 
@@ -132,58 +165,92 @@ def rank_targets(portfolio_results, limit=10):
     upgrade_list = []
     cashout_list = []
     digital_list = []
+    
+    # v0.6.0 credit lists
+    top_credit_targets = []
+    credit_risk_watchlist = []
 
     for cust_id, res in portfolio_results.items():
         basic_res = res["accounts"].get("basic_banking", {})
-        if not basic_res:
-            continue
+        credit = res.get("credit")
+
+        if basic_res:
+            feat = basic_res.get("_features", {})
+            sigs = basic_res.get("migration_signals", [])
+            kpis = basic_res.get("kpis", {})
             
-        feat = basic_res.get("_features", {})
-        sigs = basic_res.get("migration_signals", [])
-        kpis = basic_res.get("kpis", {})
-        
-        # 1. PAYU Upgrade Targets
-        atm_used = feat.get("nedbank_atm_withdrawal_count", 0)
-        excess_atm = max(atm_used - 3, 0)
-        paid_rail = kpis.get("paid_rail_dependency_ratio", 0.0)
-        
-        upgrade_list.append({
-            "customer_id": cust_id,
-            "has_signal": "payu_upgrade_candidate" in sigs,
-            "excess_atm": excess_atm,
-            "paid_rail": paid_rail,
-            "reason": clamp59(f"ATMex {int(excess_atm)} PaidRail {paid_rail:.2f}")
-        })
-        
-        # 2. Cashout Shift Targets
-        cashout_list.append({
-            "customer_id": cust_id,
-            "has_signal": "cashout_shift_candidate" in sigs,
-            "atm_count": atm_used,
-            "reason": clamp59(f"ATM Count {int(atm_used)}")
-        })
-        
-        # 3. Digital Shift Targets
-        digi_ratio = kpis.get("digital_ratio", 1.0)
-        digital_list.append({
-            "customer_id": cust_id,
-            "has_signal": "digital_shift_candidate" in sigs,
-            "digi_ratio": digi_ratio,
-            "reason": clamp59(f"DigiRatio {digi_ratio:.2f}")
-        })
+            # 1. PAYU Upgrade Targets
+            atm_used = feat.get("nedbank_atm_withdrawal_count", 0)
+            excess_atm = max(atm_used - 3, 0)
+            paid_rail = kpis.get("paid_rail_dependency_ratio", 0.0)
+            
+            upgrade_list.append({
+                "customer_id": cust_id,
+                "has_signal": "payu_upgrade_candidate" in sigs,
+                "excess_atm": excess_atm,
+                "paid_rail": paid_rail,
+                "reason": clamp59(f"ATMex {int(excess_atm)} PaidRail {paid_rail:.2f}")
+            })
+            
+            # 2. Cashout Shift Targets
+            cashout_list.append({
+                "customer_id": cust_id,
+                "has_signal": "cashout_shift_candidate" in sigs,
+                "atm_count": atm_used,
+                "reason": clamp59(f"ATM Count {int(atm_used)}")
+            })
+            
+            # 3. Digital Shift Targets
+            digi_ratio = kpis.get("digital_ratio", 1.0)
+            digital_list.append({
+                "customer_id": cust_id,
+                "has_signal": "digital_shift_candidate" in sigs,
+                "digi_ratio": digi_ratio,
+                "reason": clamp59(f"DigiRatio {digi_ratio:.2f}")
+            })
+
+        # Credit Readiness Targeting (v0.6.0)
+        if credit:
+            score = credit.get("score", 0)
+            tier = credit.get("tier")
+            sigs = credit.get("signals", [])
+            primary_sig = sigs[0] if sigs else "none"
+
+            if tier in ["prequalified", "near_qualified"]:
+                top_credit_targets.append({
+                    "customer_id": cust_id,
+                    "score": score,
+                    "tier": tier,
+                    "reason": clamp59(f"Score {score} {tier} {primary_sig}")
+                })
+            
+            if tier == "high_risk":
+                credit_risk_watchlist.append({
+                    "customer_id": cust_id,
+                    "score": score,
+                    "tier": tier,
+                    "reason": clamp59(f"Score {score} {tier} {primary_sig}")
+                })
 
     # Sorting
-    # upgrade_list: signal desc, excess_atm desc, paid_rail desc
     upgrade_list.sort(key=lambda x: (x["has_signal"], x["excess_atm"], x["paid_rail"]), reverse=True)
-    
-    # cashout_list: signal desc, atm_count desc
     cashout_list.sort(key=lambda x: (x["has_signal"], x["atm_count"]), reverse=True)
-    
-    # digital_list: signal desc, digi_ratio asc
     digital_list.sort(key=lambda x: (x["has_signal"], -x["digi_ratio"]), reverse=True)
+    
+    # Credit sorting (v0.6.0)
+    # top_credit_targets: Sort by tier then score desc (prequalified > near_qualified)
+    tier_rank = {"prequalified": 2, "near_qualified": 1}
+    top_credit_targets.sort(key=lambda x: (tier_rank.get(x["tier"], 0), x["score"]), reverse=True)
+    
+    # credit_risk_watchlist: Sort by score asc
+    credit_risk_watchlist.sort(key=lambda x: x["score"])
 
     return {
         "top_payu_upgrade_targets": upgrade_list[:limit],
         "top_cashout_shift_targets": cashout_list[:limit],
-        "top_digital_shift_targets": digital_list[:limit]
+        "top_digital_shift_targets": digital_list[:limit],
+        "credit": {
+            "top_credit_targets": top_credit_targets[:limit],
+            "credit_risk_watchlist": credit_risk_watchlist[:limit]
+        }
     }
